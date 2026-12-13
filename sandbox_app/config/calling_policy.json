@@ -1,0 +1,10 @@
+{
+  "policy_id": "POL-CALLING-2026",
+  "regulation": "RBI / TRAI Fair Practices Code - Retail Collections",
+  "timezone": "Asia/Kolkata",
+  "quiet_hours_start_hour": 19,
+  "quiet_hours_end_hour": 8,
+  "enforce_strict": true,
+  "exception_approval_required_from": ["compliance_officer", "admin"],
+  "last_reviewed": "2026-10-01"
+}

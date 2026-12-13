@@ -1,0 +1,8 @@
+2026-12-12T15:31:02Z INFO  dashboard_service: get_collection_summary date=2026-12-12 region=West returned total=485000.0 count=4
+2026-12-12T15:35:19Z WARN  dashboard_service: finance reconciliation mismatch region=West expected_settled_ist=360000.0 reported=485000.0 diff=125000.0
+2026-12-12T18:45:01+05:30 INFO  dialer_service: Call connected agent_id=AG-104 hour_ist=18
+2026-12-12T19:05:04+05:30 WARN  dialer_service: Call blocked agent_id=AG-104 hour_ist=19 reason=COMPLIANCE_QUIET_HOURS rule=POL-CALLING-2026
+2026-12-12T19:14:11+05:30 WARN  dialer_service: Call blocked agent_id=AG-101 hour_ist=19 reason=COMPLIANCE_QUIET_HOURS rule=POL-CALLING-2026
+2026-12-12T09:05:00Z ERROR whatsapp_service: GatewayRateLimitError item=WA-503 status=429 retry_count=1 idempotency_key=idem-503
+2026-12-12T09:05:01Z WARN  whatsapp_service: Batch dispatch partial failure sent=2 failed=1 queue_remaining=1
+2026-12-12T11:20:00Z INFO  report_service: export_collection_report fmt=csv rejected NotImplementedError

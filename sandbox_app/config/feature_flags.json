@@ -1,0 +1,6 @@
+{
+  "mask_pii_in_exports": true,
+  "csv_export_enabled": false,
+  "ai_call_wrapup_copilot": false,
+  "whatsapp_rate_limit_per_batch": 2
+}
