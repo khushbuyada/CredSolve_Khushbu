@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+*.db
+*.sqlite3
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Env & secrets
+.env
+.env.local
+
+# Runtime data
+data/
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+.vite/
