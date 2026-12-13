@@ -1,0 +1,1 @@
+"""FinCollect Sandbox Target Application."""
