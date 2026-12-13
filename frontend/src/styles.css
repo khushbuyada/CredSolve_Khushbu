@@ -1,4 +1,5 @@
 :root {
+  color-scheme: dark;
   --bg: #070b14;
   --bg-elevated: #0d1424;
   --panel: rgba(15, 23, 42, 0.86);
@@ -157,13 +158,18 @@ button, input, select, textarea {
 }
 
 select, input, textarea {
-  background: rgba(7, 11, 20, 0.8);
+  background-color: #0b1220;
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: 9px;
   padding: 8px 11px;
   outline: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+select option {
+  background-color: #0f172a;
+  color: #f1f5f9;
 }
 
 select:focus, input:focus, textarea:focus {
@@ -173,10 +179,13 @@ select:focus, input:focus, textarea:focus {
 
 .role-select {
   border: none;
-  background: transparent;
-  padding: 4px 2px;
+  background-color: #0f172a;
+  color: #f1f5f9;
+  padding: 4px 6px;
   font-weight: 500;
   font-size: 12.5px;
+  border-radius: 6px;
+  cursor: pointer;
 }
 .role-select:focus {
   box-shadow: none;
