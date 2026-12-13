@@ -1,5 +1,14 @@
 # CredSolve_Khushbu — Resolvr Autonomous AI Product & Engineering Agent
 
+> **Live Deployment (AWS EC2)**
+>
+> | Endpoint | URL |
+> |---|---|
+> | **Live Application UI** | **http://32.237.78.124/** |
+> | **Named Public Alias (`nip.io`)** | http://credresolve.32.237.78.124.nip.io/ |
+> | **API Health Check** | http://32.237.78.124/api/health |
+> | **Interactive API Docs (Swagger)** | http://32.237.78.124/docs |
+
 **Resolvr** is an AI-native Product & Engineering Operations platform that accepts ambiguous natural-language requests from business and operations teams, gathers missing context dynamically, classifies and revisits decisions with evidence, autonomously investigates and patches bugs in an isolated sandbox, synthesizes versioned PRDs with stakeholder conflict detection, enforces RBAC and human-in-the-loop gates, and tracks ownership through post-delivery validation.
 
 ---
