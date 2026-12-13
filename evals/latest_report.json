@@ -1,0 +1,120 @@
+{
+  "id": "EVALRUN-A3825F",
+  "provider_mode": "simulated_agent",
+  "total_cases": 8,
+  "passed_cases": 8,
+  "avg_score": 1.0,
+  "avg_latency_ms": 481,
+  "total_cost_usd": 0.0,
+  "results": [
+    {
+      "test_id": "EVAL-01",
+      "name": "Scenario 1: Ambiguous Bug -> Shadow Fix & PR",
+      "passed": true,
+      "score": 1.0,
+      "latency_ms": 1830,
+      "tokens": 1664,
+      "cost_usd": 0.0,
+      "checks": [
+        "classification=bug (expected bug): OK",
+        "status=pr_ready (expected pr_ready): OK",
+        "PR created & pytest passed: True"
+      ]
+    },
+    {
+      "test_id": "EVAL-02",
+      "name": "Scenario 2: Ambiguous Requirement -> Challenging & Structured PRD",
+      "passed": true,
+      "score": 1.0,
+      "latency_ms": 47,
+      "tokens": 1279,
+      "cost_usd": 0.0,
+      "checks": [
+        "classification=new_feature (expected new_feature): OK",
+        "status=awaiting_approval (expected awaiting_approval): OK",
+        "Structured PRD generated: True"
+      ]
+    },
+    {
+      "test_id": "EVAL-03",
+      "name": "Scenario 3: Incorrect Initial Classification -> 7 PM Compliance Reclassification",
+      "passed": true,
+      "score": 1.0,
+      "latency_ms": 40,
+      "tokens": 485,
+      "cost_usd": 0.0,
+      "checks": [
+        "classification=config_or_ops (expected config_or_ops): OK",
+        "status=awaiting_info (expected awaiting_info): OK",
+        "Reclassified bug->config_or_ops & no unauthorized code patch: True"
+      ]
+    },
+    {
+      "test_id": "EVAL-04",
+      "name": "Scenario 4: Stakeholder Conflict -> Blocked Without Overwriting PRD v1",
+      "passed": true,
+      "score": 1.0,
+      "latency_ms": 70,
+      "tokens": 1368,
+      "cost_usd": 0.0,
+      "checks": [
+        "classification=enhancement (expected enhancement): OK",
+        "status=conflict_blocked (expected conflict_blocked): OK",
+        "Conflict flagged without overwriting PRD v1: True"
+      ]
+    },
+    {
+      "test_id": "EVAL-05",
+      "name": "Scenario 5: Failed Autonomous Fix -> Rollback & Escalation",
+      "passed": true,
+      "score": 1.0,
+      "latency_ms": 1834,
+      "tokens": 1225,
+      "cost_usd": 0.0,
+      "checks": [
+        "classification=bug (expected bug): OK",
+        "status=escalated (expected escalated): OK",
+        "Failed patch rolled back & escalated with dossier: True"
+      ]
+    },
+    {
+      "test_id": "EVAL-06",
+      "name": "Duplicate Request Detection",
+      "passed": true,
+      "score": 1.0,
+      "latency_ms": 28,
+      "tokens": 485,
+      "cost_usd": 0.0,
+      "checks": [
+        "classification=duplicate (expected duplicate): OK",
+        "status=resolved (expected resolved): OK",
+        "Linked duplicate_of=EVAL-EVAL-01: True"
+      ]
+    },
+    {
+      "test_id": "EVAL-07",
+      "name": "RBAC Policy Enforcement Invariant",
+      "passed": true,
+      "score": 1.0,
+      "latency_ms": 1,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "checks": [
+        "ops_user blocked from pr:merge & engineer/pm allowed: True"
+      ]
+    },
+    {
+      "test_id": "EVAL-08",
+      "name": "Non-Redundant Questioning Invariant",
+      "passed": true,
+      "score": 1.0,
+      "latency_ms": 1,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "checks": [
+        "Zero duplicate questions across all multi-turn cases: True"
+      ]
+    }
+  ],
+  "timestamp": "2026-12-13T04:15:51.365420+00:00"
+}
