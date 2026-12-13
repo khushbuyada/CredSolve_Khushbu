@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from "react";
 import {
+  ChevronDown,
+  Check,
   Activity,
   AlertTriangle,
   ArrowRight,
@@ -150,6 +152,72 @@ function PRDStructuredView({ content }) {
                   <div>{String(value)}</div>
                 )}
               </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function RoleSwitcher({ users, userId, onChange }) {
+  const [open, setOpen] = useState(false);
+  const active = users.find((u) => u.id === userId);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    const onClick = (e) => {
+      if (!e.target.closest(".role-dropdown")) setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("mousedown", onClick);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("mousedown", onClick);
+    };
+  }, [open]);
+
+  return (
+    <div className="role-dropdown">
+      <button
+        type="button"
+        className={`role-trigger ${open ? "open" : ""}`}
+        onClick={() => setOpen((v) => !v)}
+        title="Switch active RBAC user role"
+      >
+        <ShieldCheck size={15} color="#818cf8" />
+        <span className="role-trigger-name">{active ? active.name : "Select Role"}</span>
+        {active && <span className={`role-tag role-tag-${active.role}`}>{active.role}</span>}
+        <ChevronDown size={14} className={`role-chevron ${open ? "rotated" : ""}`} />
+      </button>
+
+      {open && (
+        <div className="role-menu">
+          <div className="role-menu-header">Active RBAC Persona</div>
+          {users.map((u) => {
+            const isSelected = u.id === userId;
+            return (
+              <button
+                key={u.id}
+                type="button"
+                className={`role-option ${isSelected ? "selected" : ""}`}
+                onClick={() => {
+                  onChange(u.id);
+                  setOpen(false);
+                }}
+              >
+                <div style={{ textAlign: "left" }}>
+                  <div className="role-option-name">{u.name}</div>
+                  <div className="role-option-team">{u.team}</div>
+                </div>
+                <div className="row" style={{ gap: 6 }}>
+                  <span className={`role-tag role-tag-${u.role}`}>{u.role}</span>
+                  {isSelected && <Check size={14} color="#818cf8" />}
+                </div>
+              </button>
             );
           })}
         </div>
@@ -651,16 +719,7 @@ export default function App() {
               <Loader2 size={12} /> Running Agent...
             </span>
           )}
-          <div className="role-pill-wrap" title="Switch active RBAC user role">
-            <ShieldCheck size={15} color="#818cf8" />
-            <select className="role-select" value={userId} onChange={(e) => setUserId(e.target.value)}>
-              {users.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.name} · {u.role}
-                </option>
-              ))}
-            </select>
-          </div>
+          <RoleSwitcher users={users} userId={userId} onChange={setUserId} />
           <button className="btn" onClick={handleResetSandbox} disabled={busy} title="Restore FinCollect sandbox baseline">
             <RotateCcw size={14} /> Reset Sandbox
           </button>
