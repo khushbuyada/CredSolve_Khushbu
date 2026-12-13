@@ -11,6 +11,7 @@ COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/ ./backend/
 COPY sandbox_app/ ./sandbox_app/
+COPY sandbox_app/ ./sandbox_baseline/
 COPY evals/ ./evals/
 COPY --from=frontend-build /app/frontend/dist ./frontend/dist
 EXPOSE 8000

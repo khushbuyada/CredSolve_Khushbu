@@ -224,19 +224,23 @@ def sandbox_simulate(
 
 @router.post("/sandbox/reset")
 def reset_sandbox(current_user: User = Depends(get_current_user)):
-    """Restore sandbox_app cleanly from git HEAD and re-initialize operational DB."""
+    """Restore sandbox_app cleanly from git HEAD or container baseline and re-initialize DB."""
     from sandbox_app.db import init_sandbox_db
 
-    subprocess.run(
-        ["git", "checkout", "HEAD", "--", "sandbox_app/"],
-        cwd=str(ROOT_DIR),
-        capture_output=True,
-        text=True,
-        timeout=10,
-    )
+    baseline_dir = ROOT_DIR / "sandbox_baseline"
+    if (ROOT_DIR / ".git").exists():
+        subprocess.run(
+            ["git", "checkout", "HEAD", "--", "sandbox_app/"],
+            cwd=str(ROOT_DIR),
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+    elif baseline_dir.exists():
+        shutil.copytree(baseline_dir, settings.sandbox_dir, dirs_exist_ok=True)
     init_sandbox_db(reset=True)
     if settings.shadow_sandboxes_dir.exists():
         for p in settings.shadow_sandboxes_dir.iterdir():
             if p.is_dir():
                 shutil.rmtree(p, ignore_errors=True)
-    return {"reset": True, "message": "FinCollect sandbox restored dynamically from git baseline."}
+    return {"reset": True, "message": "FinCollect sandbox restored to baseline."}
