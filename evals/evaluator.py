@@ -29,7 +29,10 @@ from evals.dataset import EVAL_CASES
 EVAL_DIR = Path(__file__).resolve().parent
 
 
-def execute_evaluation_suite(persist_to_db: Session | None = None) -> dict:
+def execute_evaluation_suite(
+    persist_to_db: Session | None = None,
+    extra_cases: list[dict] | None = None,
+) -> dict:
     # Run in an isolated SQLite DB so eval runs are deterministic & repeatable
     eval_db_path = EVAL_DIR / "_eval_tmp.db"
     if eval_db_path.exists():
@@ -46,9 +49,10 @@ def execute_evaluation_suite(persist_to_db: Session | None = None) -> dict:
 
     results = []
     provider_mode = "simulated_agent"
+    cases_to_run = list(EVAL_CASES) + list(extra_cases or [])
 
     try:
-        for spec in EVAL_CASES:
+        for spec in cases_to_run:
             case_id = f"EVAL-{spec['id']}"
             case = Case(
                 id=case_id,

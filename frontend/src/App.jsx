@@ -11,54 +11,16 @@ import {
   GitPullRequest,
   Loader2,
   Play,
+  Plus,
   RefreshCw,
   RotateCcw,
   Send,
+  Settings2,
   ShieldCheck,
   Sparkles,
   Wrench,
 } from "lucide-react";
 import { apiRequest } from "./api";
-
-const DEMO_SCENARIOS = [
-  {
-    id: "S1",
-    tag: "Bug · Autonomous PR",
-    label: "S1: Ambiguous Bug (Dashboard)",
-    title: "Collection dashboard numbers mismatch",
-    description: "The collection dashboard is showing incorrect numbers.",
-  },
-  {
-    id: "S2",
-    tag: "Product · Discovery & PRD",
-    label: "S2: Ambiguous Req (AI Productivity)",
-    title: "Improve agent productivity with AI",
-    description: "We need AI to improve agent productivity.",
-  },
-  {
-    id: "S3",
-    tag: "Reclassification · Compliance",
-    label: "S3: Wrong Initial Class (7 PM Dialer)",
-    title: "Agents blocked from calling after 7 PM",
-    description: "The system is not allowing agents to call customers after 7 PM. Please fix this.",
-  },
-  {
-    id: "S4",
-    tag: "Conflict · Non-Overwrite",
-    label: "S4: Feature Req (CSV Export -> Conflict)",
-    title: "CSV collection report download with phone numbers",
-    description:
-      "We need an option to download collection reports as CSV including unmasked customer phone numbers for Ops callback teams.",
-  },
-  {
-    id: "S5",
-    tag: "Recovery · Rollback & Escalate",
-    label: "S5: Failed Auto-Fix (WhatsApp 429)",
-    title: "WhatsApp reminders failing / duplicating on retry",
-    description:
-      "Customers are not receiving WhatsApp payment reminders reliably and some get duplicates during retries.",
-  },
-];
 
 function renderInline(text) {
   const parts = String(text).split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
@@ -170,82 +132,26 @@ function PRDStructuredView({ content }) {
         <pre className="codebox">{JSON.stringify(content, null, 2)}</pre>
       ) : (
         <div className="grid-2" style={{ gap: 10 }}>
-          {content.problem_statement && (
-            <div className="prd-section">
-              <div className="prd-section-title">Problem Statement</div>
-              <div>{content.problem_statement}</div>
-            </div>
-          )}
-          {content.proposed_solution && (
-            <div className="prd-section">
-              <div className="prd-section-title">Proposed Solution</div>
-              <div>{content.proposed_solution}</div>
-            </div>
-          )}
-          {content.pii_policy && (
-            <div className="prd-section">
-              <div className="prd-section-title">PII & Security Policy</div>
-              <div>{content.pii_policy}</div>
-            </div>
-          )}
-          {content.business_impact && (
-            <div className="prd-section">
-              <div className="prd-section-title">Expected Business Impact</div>
-              <div>{content.business_impact}</div>
-            </div>
-          )}
-          {Array.isArray(content.affected_users) && (
-            <div className="prd-section">
-              <div className="prd-section-title">Affected Users</div>
-              <div className="row">
-                {content.affected_users.map((u, i) => (
-                  <span key={i} className="badge badge-status">{u}</span>
-                ))}
+          {Object.entries(content).map(([key, value]) => {
+            if (key === "primary_stakeholder") return null;
+            const title = key.replace(/_/g, " ");
+            return (
+              <div key={key} className="prd-section">
+                <div className="prd-section-title">{title}</div>
+                {Array.isArray(value) ? (
+                  <ul style={{ margin: 0, paddingLeft: 16 }}>
+                    {value.map((item, idx) => (
+                      <li key={idx}>{typeof item === "object" ? JSON.stringify(item) : String(item)}</li>
+                    ))}
+                  </ul>
+                ) : typeof value === "object" && value !== null ? (
+                  <pre className="codebox" style={{ margin: 0 }}>{JSON.stringify(value, null, 2)}</pre>
+                ) : (
+                  <div>{String(value)}</div>
+                )}
               </div>
-            </div>
-          )}
-          {Array.isArray(content.success_metrics) && (
-            <div className="prd-section">
-              <div className="prd-section-title">Measurable Success Metrics</div>
-              <ul style={{ margin: 0, paddingLeft: 16 }}>
-                {content.success_metrics.map((m, i) => <li key={i}>{m}</li>)}
-              </ul>
-            </div>
-          )}
-          {Array.isArray(content.acceptance_criteria) && (
-            <div className="prd-section">
-              <div className="prd-section-title">Acceptance Criteria</div>
-              <ul style={{ margin: 0, paddingLeft: 16 }}>
-                {content.acceptance_criteria.map((a, i) => <li key={i}>{a}</li>)}
-              </ul>
-            </div>
-          )}
-          {Array.isArray(content.alternatives_considered) && (
-            <div className="prd-section">
-              <div className="prd-section-title">Alternatives Considered</div>
-              <ul style={{ margin: 0, paddingLeft: 16 }}>
-                {content.alternatives_considered.map((alt, i) => <li key={i}>{alt}</li>)}
-              </ul>
-            </div>
-          )}
-          {Array.isArray(content.edge_cases) && (
-            <div className="prd-section">
-              <div className="prd-section-title">Edge Cases</div>
-              <ul style={{ margin: 0, paddingLeft: 16 }}>
-                {content.edge_cases.map((e, i) => <li key={i}>{e}</li>)}
-              </ul>
-            </div>
-          )}
-          {Array.isArray(content.dependencies) && (
-            <div className="prd-section">
-              <div className="prd-section-title">Dependencies & Existing Capabilities</div>
-              <div className="row">
-                {[...(content.dependencies || []), ...(content.existing_capabilities || [])].map((d, i) => (
-                  <span key={i} className="tool-chip">{d}</span>
-                ))}
-              </div>
-            </div>
-          )}
+            );
+          })}
         </div>
       )}
     </div>
@@ -256,30 +162,54 @@ export default function App() {
   const [tab, setTab] = useState("cases");
   const [users, setUsers] = useState([]);
   const [userId, setUserId] = useState("user-ops-1");
+  const [scenarios, setScenarios] = useState([]);
   const [cases, setCases] = useState([]);
+  const [caseFilter, setCaseFilter] = useState("");
+  const [clsFilter, setClsFilter] = useState("");
   const [selectedCaseId, setSelectedCaseId] = useState(null);
   const [caseDetail, setCaseDetail] = useState(null);
 
+  const [newTitle, setNewTitle] = useState("");
   const [newDesc, setNewDesc] = useState("");
+  const [newPriority, setNewPriority] = useState("P2");
+
   const [replyText, setReplyText] = useState("");
   const [asStakeholder, setAsStakeholder] = useState(false);
   const [stakeholderName, setStakeholderName] = useState("Compliance Lead (Arjun)");
+  const [followupReply, setFollowupReply] = useState({});
 
   const [prds, setPrds] = useState([]);
+  const [conflictNotes, setConflictNotes] = useState({});
   const [prs, setPrs] = useState([]);
   const [tickets, setTickets] = useState([]);
   const [knowledge, setKnowledge] = useState({ entries: [], feedback: [] });
+
   const [obsSummary, setObsSummary] = useState(null);
   const [sandboxStatus, setSandboxStatus] = useState(null);
-  const [evalRuns, setEvalRuns] = useState([]);
+  const [simScenario, setSimScenario] = useState("dashboard");
+  const [simParamsText, setSimParamsText] = useState('{"date": "2026-12-12", "region": "West"}');
+  const [simOutput, setSimOutput] = useState(null);
 
-  const [busy, setBusy] = useState(false);
-  const [banner, setBanner] = useState(null);
+  const [llmSettings, setLlmSettings] = useState(null);
+  const [llmForm, setLlmForm] = useState({ llm_provider: "auto", openai_model: "gpt-4o-mini", gemini_model: "gemini-2.0-flash", max_agent_steps: 8, openai_api_key: "", gemini_api_key: "" });
+
+  const [evalRuns, setEvalRuns] = useState([]);
+  const [customEvalPrompt, setCustomEvalPrompt] = useState("");
+  const [customEvalCls, setCustomEvalCls] = useState("bug");
+  const [customEvalStatus, setCustomEvalStatus] = useState("escalated");
+
+  const [kbTitle, setKbTitle] = useState("");
+  const [kbKind, setKbKind] = useState("business_rule");
+  const [kbSummary, setKbSummary] = useState("");
+  const [kbContent, setKbContent] = useState("");
 
   const [fbCaseId, setFbCaseId] = useState("");
   const [fbType, setFbType] = useState("classification_override");
   const [fbExpected, setFbExpected] = useState("");
   const [fbNotes, setFbNotes] = useState("");
+
+  const [busy, setBusy] = useState(false);
+  const [banner, setBanner] = useState(null);
 
   const activeUser = users.find((u) => u.id === userId);
 
@@ -290,17 +220,28 @@ export default function App() {
 
   async function refreshAll(targetCaseId = selectedCaseId) {
     try {
-      const [uList, cList] = await Promise.all([
+      const [uList, cList, scList, llmCfg] = await Promise.all([
         apiRequest("/api/users", { userId }),
         apiRequest("/api/cases", { userId }),
+        apiRequest("/api/scenarios", { userId }),
+        apiRequest("/api/settings/llm", { userId }),
       ]);
       setUsers(uList);
       setCases(cList);
+      setScenarios(scList);
+      setLlmSettings(llmCfg);
+      setLlmForm((prev) => ({
+        ...prev,
+        llm_provider: llmCfg.llm_provider,
+        openai_model: llmCfg.openai_model,
+        gemini_model: llmCfg.gemini_model,
+        max_agent_steps: llmCfg.max_agent_steps,
+      }));
+
       const cid = targetCaseId || (cList[0] ? cList[0].id : null);
       if (cid) {
         setSelectedCaseId(cid);
-        const detail = await apiRequest(`/api/cases/${cid}`, { userId });
-        setCaseDetail(detail);
+        setCaseDetail(await apiRequest(`/api/cases/${cid}`, { userId }));
       } else {
         setCaseDetail(null);
       }
@@ -323,14 +264,16 @@ export default function App() {
       } else if (activeTab === "kb") {
         setKnowledge(await apiRequest("/api/knowledge", { userId }));
       } else if (activeTab === "obs") {
-        const [s, sb, ev] = await Promise.all([
+        const [s, sb, ev, llmCfg] = await Promise.all([
           apiRequest("/api/observability/summary", { userId }),
           apiRequest("/api/sandbox/status", { userId }),
           apiRequest("/api/evals", { userId }),
+          apiRequest("/api/settings/llm", { userId }),
         ]);
         setObsSummary(s);
         setSandboxStatus(sb);
         setEvalRuns(ev);
+        setLlmSettings(llmCfg);
       }
     } catch (err) {
       notify("err", err.message);
@@ -354,15 +297,16 @@ export default function App() {
     }
   }
 
-  async function handleCreateCase(desc, title = null) {
+  async function handleCreateCase(desc, title = null, priority = newPriority) {
     if (!desc.trim()) return;
     setBusy(true);
     try {
       const detail = await apiRequest("/api/cases", {
         method: "POST",
         userId,
-        body: { title, description: desc },
+        body: { title: title || undefined, description: desc, priority },
       });
+      setNewTitle("");
       setNewDesc("");
       setTab("cases");
       await refreshAll(detail.case.id);
@@ -413,6 +357,26 @@ export default function App() {
     }
   }
 
+  async function handleRespondFollowup(fuId) {
+    const text = followupReply[fuId];
+    if (!text || !text.trim()) return;
+    setBusy(true);
+    try {
+      await apiRequest(`/api/cases/${selectedCaseId}/followups/${fuId}/respond`, {
+        method: "POST",
+        userId,
+        body: { response_text: text },
+      });
+      setFollowupReply((prev) => ({ ...prev, [fuId]: "" }));
+      await selectCase(selectedCaseId);
+      notify("ok", `Follow-up ${fuId} marked responded.`);
+    } catch (err) {
+      notify("err", err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleValidate(ok) {
     if (!selectedCaseId) return;
     const notes = ok ? "Verified in FinCollect." : "Issue still reproduces in production.";
@@ -433,12 +397,15 @@ export default function App() {
   }
 
   async function handleResolveConflict(conflictId, choice) {
+    const customNote = conflictNotes[conflictId];
     const notes =
-      choice === "A"
-        ? "Approved Position A with role-gated audit logging."
+      customNote && customNote.trim()
+        ? customNote.trim()
+        : choice === "A"
+        ? "Approved Position A."
         : choice === "B"
-        ? "Approved Position B: strictly mask PII in CSV exports."
-        : "Compromise: mask phone by default; allow unmasked export only for admin role.";
+        ? "Approved Position B."
+        : "Resolved via RBAC-gated compromise.";
     setBusy(true);
     try {
       await apiRequest(`/api/conflicts/${conflictId}/resolve`, {
@@ -488,12 +455,103 @@ export default function App() {
     }
   }
 
+  async function handleUpdateTicket(ticketId, status) {
+    setBusy(true);
+    try {
+      await apiRequest(`/api/tickets/${ticketId}`, {
+        method: "PATCH",
+        userId,
+        body: { status },
+      });
+      await loadTabData("eng");
+      notify("ok", `Ticket ${ticketId} -> ${status}`);
+    } catch (err) {
+      notify("err", err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleRunEvals() {
     setBusy(true);
     try {
-      const res = await apiRequest("/api/evals/run", { method: "POST", userId });
+      const extraCases = customEvalPrompt.trim()
+        ? [
+            {
+              id: `CUSTOM-${Date.now().toString().slice(-4)}`,
+              name: `Custom Unseen Case: ${customEvalPrompt.slice(0, 42)}`,
+              turns: [{ content: customEvalPrompt.trim() }],
+              expected_classification: customEvalCls,
+              expected_status: customEvalStatus,
+            },
+          ]
+        : null;
+      const res = await apiRequest("/api/evals/run", {
+        method: "POST",
+        userId,
+        body: extraCases ? { cases: extraCases } : undefined,
+      });
       await loadTabData("obs");
       notify("ok", `Eval Run ${res.id}: ${res.passed_cases}/${res.total_cases} passed (avg ${res.avg_score})`);
+    } catch (err) {
+      notify("err", err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSimulateSandbox(e) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const parsedParams = JSON.parse(simParamsText || "{}");
+      const res = await apiRequest("/api/sandbox/simulate", {
+        method: "POST",
+        userId,
+        body: { scenario: simScenario, params: parsedParams },
+      });
+      setSimOutput(res);
+    } catch (err) {
+      notify("err", err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSaveLlmSettings(e) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const res = await apiRequest("/api/settings/llm", {
+        method: "POST",
+        userId,
+        body: llmForm,
+      });
+      setLlmSettings(res);
+      await loadTabData("obs");
+      notify("ok", `Active provider: ${res.active_mode} (${res.active_model})`);
+    } catch (err) {
+      notify("err", err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleCreateKnowledge(e) {
+    e.preventDefault();
+    if (!kbTitle.trim() || !kbContent.trim()) return;
+    setBusy(true);
+    try {
+      await apiRequest("/api/knowledge", {
+        method: "POST",
+        userId,
+        body: { kind: kbKind, title: kbTitle, summary: kbSummary || kbTitle, content: kbContent, tags: [] },
+      });
+      setKbTitle("");
+      setKbSummary("");
+      setKbContent("");
+      await loadTabData("kb");
+      notify("ok", "Knowledge entry added dynamically.");
     } catch (err) {
       notify("err", err.message);
     } finally {
@@ -506,7 +564,7 @@ export default function App() {
     try {
       await apiRequest("/api/sandbox/reset", { method: "POST", userId });
       if (tab === "obs") await loadTabData("obs");
-      notify("ok", "FinCollect sandbox reset to baseline state.");
+      notify("ok", "FinCollect sandbox restored dynamically from git baseline.");
     } catch (err) {
       notify("err", err.message);
     } finally {
@@ -543,6 +601,16 @@ export default function App() {
     }
   }
 
+  const filteredCases = cases.filter((c) => {
+    const matchesText =
+      !caseFilter ||
+      c.title.toLowerCase().includes(caseFilter.toLowerCase()) ||
+      c.description.toLowerCase().includes(caseFilter.toLowerCase()) ||
+      c.id.toLowerCase().includes(caseFilter.toLowerCase());
+    const matchesCls = !clsFilter || c.classification === clsFilter;
+    return matchesText && matchesCls;
+  });
+
   return (
     <div>
       {/* Sticky Glass Top Bar */}
@@ -553,7 +621,9 @@ export default function App() {
           </div>
           <div>
             <span>CredSolve · Resolvr</span>
-            <span className="brand-sub">Autonomous AI Product & Engineering Agent</span>
+            <span className="brand-sub">
+              {llmSettings ? `${llmSettings.active_mode} · ${llmSettings.active_model}` : "Autonomous AI Agent"}
+            </span>
           </div>
         </div>
 
@@ -597,17 +667,17 @@ export default function App() {
         </div>
       </header>
 
-      {/* Mandatory Scenarios Quick Launcher */}
+      {/* Dynamic Scenarios Quick Launcher (fetched from /api/scenarios) */}
       <div className="demo-strip">
-        <span className="demo-label">Mandatory Demos:</span>
-        {DEMO_SCENARIOS.map((s) => (
+        <span className="demo-label">Live Scenarios:</span>
+        {scenarios.map((s) => (
           <button
             key={s.id}
             className="chip-btn"
             disabled={busy}
             onClick={() => handleCreateCase(s.description, s.title)}
           >
-            + {s.label}
+            + {s.id}: {s.title}
           </button>
         ))}
       </div>
@@ -624,10 +694,23 @@ export default function App() {
       {/* TAB 1: CASES & AGENT */}
       {tab === "cases" && (
         <div className="workspace-grid">
-          {/* Left: New Request & Case Queue */}
+          {/* Left: New Request & Dynamic Case Filter */}
           <div className="pane">
             <div className="card">
               <div style={{ fontWeight: 600, marginBottom: 8 }}>Raise Problem or Feature Request</div>
+              <div className="row" style={{ marginBottom: 8 }}>
+                <input
+                  style={{ flex: 1, padding: "6px 9px" }}
+                  placeholder="Optional title..."
+                  value={newTitle}
+                  onChange={(e) => setNewTitle(e.target.value)}
+                />
+                <select value={newPriority} onChange={(e) => setNewPriority(e.target.value)} style={{ padding: "6px 8px" }}>
+                  <option value="P1">P1</option>
+                  <option value="P2">P2</option>
+                  <option value="P3">P3</option>
+                </select>
+              </div>
               <textarea
                 rows={3}
                 style={{ width: "100%", marginBottom: 9, resize: "vertical" }}
@@ -639,29 +722,40 @@ export default function App() {
                 className="btn btn-primary"
                 style={{ width: "100%", justifyContent: "center" }}
                 disabled={busy || !newDesc.trim()}
-                onClick={() => handleCreateCase(newDesc)}
+                onClick={() => handleCreateCase(newDesc, newTitle, newPriority)}
               >
                 <Send size={14} /> Submit to Resolvr AI
               </button>
             </div>
 
-            <div className="row" style={{ justifyContent: "space-between", marginBottom: 10 }}>
-              <span className="muted" style={{ fontWeight: 600, fontSize: 12 }}>
-                ACTIVE CASES ({cases.length})
-              </span>
-              <button className="btn" style={{ padding: "4px 8px" }} onClick={() => refreshAll()}>
+            <div className="row" style={{ marginBottom: 8 }}>
+              <input
+                style={{ flex: 1, padding: "5px 9px" }}
+                placeholder="Search cases..."
+                value={caseFilter}
+                onChange={(e) => setCaseFilter(e.target.value)}
+              />
+              <select value={clsFilter} onChange={(e) => setClsFilter(e.target.value)} style={{ padding: "5px 8px" }}>
+                <option value="">All Types</option>
+                <option value="bug">bug</option>
+                <option value="new_feature">new_feature</option>
+                <option value="enhancement">enhancement</option>
+                <option value="config_or_ops">config_or_ops</option>
+                <option value="duplicate">duplicate</option>
+              </select>
+              <button className="btn" style={{ padding: "5px 8px" }} onClick={() => refreshAll()}>
                 <RefreshCw size={12} />
               </button>
             </div>
 
-            {cases.map((c) => (
+            {filteredCases.map((c) => (
               <div
                 key={c.id}
                 className={`case-item ${selectedCaseId === c.id ? "selected" : ""}`}
                 onClick={() => selectCase(c.id)}
               >
                 <div className="row" style={{ justifyContent: "space-between", marginBottom: 5 }}>
-                  <code style={{ fontSize: 11.5, color: "#93c5fd" }}>{c.id}</code>
+                  <code style={{ fontSize: 11.5, color: "#93c5fd" }}>{c.id} · {c.priority}</code>
                   <span className={`badge badge-${c.classification}`}>{c.classification}</span>
                 </div>
                 <div style={{ fontWeight: 600, marginBottom: 6, color: "#f8fafc" }}>{c.title}</div>
@@ -684,11 +778,11 @@ export default function App() {
                 </div>
                 <h2 style={{ margin: "0 0 8px", fontSize: 22 }}>Autonomous Product & Engineering Control Plane</h2>
                 <p className="muted" style={{ margin: "0 auto", maxWidth: 560 }}>
-                  Submit any ambiguous problem on the left or launch one of the 5 mandatory demonstration scenarios below.
-                  Resolvr investigates FinCollect logs, SQLite records, policies, and code before acting.
+                  Submit any unseen request on the left or launch a scenario fetched live from the benchmark engine below.
+                  Resolvr dynamically inspects FinCollect DB tables, logs, configs, and source code before acting.
                 </p>
                 <div className="hero-grid">
-                  {DEMO_SCENARIOS.map((s) => (
+                  {scenarios.map((s) => (
                     <div key={s.id} className="hero-card" onClick={() => handleCreateCase(s.description, s.title)}>
                       <div className="badge badge-status" style={{ marginBottom: 8 }}>{s.tag}</div>
                       <div style={{ fontWeight: 600, marginBottom: 5 }}>{s.title}</div>
@@ -795,7 +889,7 @@ export default function App() {
                       style={{ flex: 1 }}
                       placeholder={
                         asStakeholder
-                          ? "e.g., Compliance forbids exporting raw phone numbers; mask PII in all CSV exports."
+                          ? "Enter contradictory or stakeholder-specific requirement..."
                           : "Answer the AI's follow-up questions or add new context..."
                       }
                       value={replyText}
@@ -814,7 +908,7 @@ export default function App() {
           <div className="pane">
             {!caseDetail ? (
               <div className="card muted">
-                Select a case to inspect its live classification timeline, belief state, Pull Requests, and tool audit logs.
+                Select a case to inspect its live classification timeline, belief state, Pull Requests, follow-ups, and tool audit logs.
               </div>
             ) : (
               <>
@@ -883,6 +977,20 @@ export default function App() {
                           <span className="badge badge-status">{f.status}</span>
                         </div>
                         <div className="muted" style={{ marginTop: 3 }}>{f.message}</div>
+                        {f.response_text && <div style={{ color: "#6ee7b7", marginTop: 3 }}>Response: {f.response_text}</div>}
+                        {f.status === "pending" && (
+                          <div className="row" style={{ marginTop: 6 }}>
+                            <input
+                              style={{ flex: 1, padding: "4px 7px", fontSize: 11.5 }}
+                              placeholder="Stakeholder response..."
+                              value={followupReply[f.id] || ""}
+                              onChange={(e) => setFollowupReply((p) => ({ ...p, [f.id]: e.target.value }))}
+                            />
+                            <button className="btn" style={{ padding: "4px 8px", fontSize: 11.5 }} onClick={() => handleRespondFollowup(f.id)}>
+                              Reply
+                            </button>
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -916,7 +1024,7 @@ export default function App() {
         <div className="page-wrap">
           <h2 style={{ marginTop: 0 }}>Product Requirement Documents & Stakeholder Conflicts</h2>
           {prds.length === 0 && (
-            <div className="card muted">No PRDs created yet. Launch Scenario 2 or Scenario 4 from the top bar.</div>
+            <div className="card muted">No PRDs created yet. Launch a product requirement scenario or submit a feature request.</div>
           )}
           {prds.map((prd) => (
             <div key={prd.id} className="card">
@@ -956,7 +1064,7 @@ export default function App() {
                       <AlertTriangle size={14} style={{ verticalAlign: "middle", marginRight: 6 }} />
                       Open Stakeholder Conflict ({c.id}) — Field: <code>{c.field_path}</code>
                     </div>
-                    <div className="grid-2" style={{ marginBottom: 12 }}>
+                    <div className="grid-2" style={{ marginBottom: 10 }}>
                       <div className="card" style={{ marginBottom: 0 }}>
                         <div className="badge badge-status" style={{ marginBottom: 6 }}>Position A · {c.stakeholder_a}</div>
                         <div>{c.position_a}</div>
@@ -966,6 +1074,12 @@ export default function App() {
                         <div>{c.position_b}</div>
                       </div>
                     </div>
+                    <input
+                      style={{ width: "100%", marginBottom: 10 }}
+                      placeholder="Optional custom resolution decision / rationale..."
+                      value={conflictNotes[c.id] || ""}
+                      onChange={(e) => setConflictNotes((p) => ({ ...p, [c.id]: e.target.value }))}
+                    />
                     <div className="row">
                       <button className="btn btn-primary" disabled={busy} onClick={() => handleResolveConflict(c.id, "A")}>
                         Choose Position A
@@ -974,7 +1088,7 @@ export default function App() {
                         Choose Position B
                       </button>
                       <button className="btn btn-amber" disabled={busy} onClick={() => handleResolveConflict(c.id, "custom")}>
-                        Resolve with RBAC Compromise
+                        Apply Custom Resolution
                       </button>
                     </div>
                   </div>
@@ -999,7 +1113,7 @@ export default function App() {
         <div className="page-wrap">
           <h2 style={{ marginTop: 0 }}>Autonomous Pull Requests & Engineering Tickets</h2>
           <h3>Pull Requests ({prs.length})</h3>
-          {prs.length === 0 && <div className="card muted">No autonomous Pull Requests yet. Run Scenario 1 to see a tested PR.</div>}
+          {prs.length === 0 && <div className="card muted">No autonomous Pull Requests yet.</div>}
           {prs.map((pr) => (
             <div key={pr.id} className="card">
               <div className="row" style={{ justifyContent: "space-between", marginBottom: 10 }}>
@@ -1040,7 +1154,7 @@ export default function App() {
           ))}
 
           <h3>Tickets & Escalations ({tickets.length})</h3>
-          {tickets.length === 0 && <div className="card muted">No tickets yet. Approve a PRD or trigger Scenario 5 escalation.</div>}
+          {tickets.length === 0 && <div className="card muted">No tickets created yet.</div>}
           {tickets.map((t) => (
             <div key={t.id} className="card">
               <div className="row" style={{ justifyContent: "space-between", marginBottom: 6 }}>
@@ -1048,7 +1162,19 @@ export default function App() {
                 <div className="row">
                   <span className="badge badge-status">{t.ticket_type}</span>
                   <span className="badge badge-config_or_ops">{t.priority}</span>
-                  <span className="badge badge-ok">{t.status}</span>
+                  <select
+                    value={t.status}
+                    disabled={busy}
+                    onChange={(e) => handleUpdateTicket(t.id, e.target.value)}
+                    style={{ padding: "3px 7px", fontSize: 11.5 }}
+                  >
+                    <option value="open">open</option>
+                    <option value="in_progress">in_progress</option>
+                    <option value="blocked">blocked</option>
+                    <option value="in_review">in_review</option>
+                    <option value="done">done</option>
+                    <option value="reopened">reopened</option>
+                  </select>
                 </div>
               </div>
               <div className="muted" style={{ marginBottom: 8 }}>
@@ -1099,9 +1225,28 @@ export default function App() {
               </div>
             </form>
 
+            <form onSubmit={handleCreateKnowledge} className="card">
+              <h3 style={{ marginTop: 0 }}>Add Dynamic Organization Knowledge</h3>
+              <div style={{ display: "grid", gap: 9 }}>
+                <select value={kbKind} onChange={(e) => setKbKind(e.target.value)}>
+                  <option value="business_rule">business_rule</option>
+                  <option value="product_doc">product_doc</option>
+                  <option value="resolved_bug">resolved_bug</option>
+                  <option value="historical_prd">historical_prd</option>
+                </select>
+                <input placeholder="Knowledge title..." value={kbTitle} onChange={(e) => setKbTitle(e.target.value)} />
+                <input placeholder="Short summary..." value={kbSummary} onChange={(e) => setKbSummary(e.target.value)} />
+                <textarea rows={2} placeholder="Detailed rule or specification..." value={kbContent} onChange={(e) => setKbContent(e.target.value)} />
+                <button className="btn btn-green" type="submit" disabled={busy}>
+                  <Plus size={14} /> Add Knowledge Entry
+                </button>
+              </div>
+            </form>
+          </div>
+
+          {knowledge.feedback.length > 0 && (
             <div className="card">
-              <h3 style={{ marginTop: 0 }}>Recorded Feedback ({knowledge.feedback.length})</h3>
-              {knowledge.feedback.length === 0 && <div className="muted">No feedback overrides recorded yet.</div>}
+              <h3 style={{ marginTop: 0 }}>Recorded Feedback Overrides ({knowledge.feedback.length})</h3>
               {knowledge.feedback.map((f) => (
                 <div key={f.id} style={{ borderTop: "1px solid var(--border)", paddingTop: 8, marginTop: 8 }}>
                   <strong>{f.feedback_type}</strong> on <code>{f.case_id}</code> by {f.submitted_by}
@@ -1111,7 +1256,7 @@ export default function App() {
                 </div>
               ))}
             </div>
-          </div>
+          )}
 
           <h3>Knowledge Entries ({knowledge.entries.length})</h3>
           <div className="grid-2">
@@ -1136,7 +1281,7 @@ export default function App() {
       {tab === "obs" && (
         <div className="page-wrap">
           <div className="row" style={{ justifyContent: "space-between", marginBottom: 16 }}>
-            <h2 style={{ margin: 0 }}>Observability, FinCollect Sandbox & AI Evaluation</h2>
+            <h2 style={{ margin: 0 }}>Observability, Live Runtime Settings, Sandbox & Evals</h2>
             <button className="btn btn-primary" onClick={handleRunEvals} disabled={busy}>
               <Play size={14} /> Run AI Evaluation Suite
             </button>
@@ -1145,7 +1290,7 @@ export default function App() {
           {obsSummary && (
             <div className="stat-grid">
               <div className="stat-card">
-                <div className="muted">Provider Mode</div>
+                <div className="muted">Active Provider</div>
                 <div className="stat-val" style={{ fontSize: 16 }}>{obsSummary.active_provider}</div>
               </div>
               <div className="stat-card">
@@ -1171,9 +1316,95 @@ export default function App() {
             </div>
           )}
 
+          {/* Dynamic Runtime LLM Provider Configuration */}
+          <div className="grid-2" style={{ marginBottom: 14 }}>
+            <form onSubmit={handleSaveLlmSettings} className="card">
+              <div className="row" style={{ marginBottom: 10 }}>
+                <Settings2 size={15} color="#818cf8" />
+                <h3 style={{ margin: 0 }}>Dynamic Runtime LLM Provider</h3>
+              </div>
+              <div style={{ display: "grid", gap: 8 }}>
+                <div className="row">
+                  <select
+                    style={{ flex: 1 }}
+                    value={llmForm.llm_provider}
+                    onChange={(e) => setLlmForm((p) => ({ ...p, llm_provider: e.target.value }))}
+                  >
+                    <option value="auto">auto (Live key if set, else Simulated)</option>
+                    <option value="simulated">simulated (Zero-key tool-driven agent)</option>
+                    <option value="openai">openai (Live OpenAI / Compatible)</option>
+                    <option value="gemini">gemini (Live Google Gemini)</option>
+                  </select>
+                  <input
+                    type="number"
+                    style={{ width: 95 }}
+                    value={llmForm.max_agent_steps}
+                    onChange={(e) => setLlmForm((p) => ({ ...p, max_agent_steps: Number(e.target.value) }))}
+                    title="Max ReAct steps"
+                  />
+                </div>
+                <div className="row">
+                  <input
+                    style={{ flex: 1 }}
+                    placeholder="OpenAI model"
+                    value={llmForm.openai_model}
+                    onChange={(e) => setLlmForm((p) => ({ ...p, openai_model: e.target.value }))}
+                  />
+                  <input
+                    style={{ flex: 1 }}
+                    placeholder="Gemini model"
+                    value={llmForm.gemini_model}
+                    onChange={(e) => setLlmForm((p) => ({ ...p, gemini_model: e.target.value }))}
+                  />
+                </div>
+                <div className="row">
+                  <input
+                    type="password"
+                    style={{ flex: 1 }}
+                    placeholder="Session OPENAI_API_KEY (optional)"
+                    value={llmForm.openai_api_key}
+                    onChange={(e) => setLlmForm((p) => ({ ...p, openai_api_key: e.target.value }))}
+                  />
+                  <input
+                    type="password"
+                    style={{ flex: 1 }}
+                    placeholder="Session GEMINI_API_KEY (optional)"
+                    value={llmForm.gemini_api_key}
+                    onChange={(e) => setLlmForm((p) => ({ ...p, gemini_api_key: e.target.value }))}
+                  />
+                </div>
+                <button className="btn btn-primary" type="submit" disabled={busy}>
+                  Apply Live Provider Settings
+                </button>
+              </div>
+            </form>
+
+            {/* Interactive Sandbox Service Simulator */}
+            <form onSubmit={handleSimulateSandbox} className="card">
+              <h3 style={{ marginTop: 0 }}>Interactive FinCollect Sandbox Simulator</h3>
+              <div style={{ display: "grid", gap: 8 }}>
+                <select value={simScenario} onChange={(e) => setSimScenario(e.target.value)}>
+                  <option value="dashboard">dashboard (get_collection_summary)</option>
+                  <option value="dialer">dialer (can_place_call)</option>
+                  <option value="whatsapp">whatsapp (dispatch_pending_reminders)</option>
+                  <option value="reports">reports (export_collection_report)</option>
+                </select>
+                <input
+                  value={simParamsText}
+                  onChange={(e) => setSimParamsText(e.target.value)}
+                  placeholder='{"date": "2026-12-12", "region": "West"}'
+                />
+                <button className="btn btn-green" type="submit" disabled={busy}>
+                  <Play size={14} /> Execute Sandbox Endpoint
+                </button>
+                {simOutput && <pre className="codebox">{JSON.stringify(simOutput, null, 2)}</pre>}
+              </div>
+            </form>
+          </div>
+
           {sandboxStatus && (
             <div className="card">
-              <h3 style={{ marginTop: 0 }}>Live FinCollect Sandbox State</h3>
+              <h3 style={{ marginTop: 0 }}>Live FinCollect Sandbox Explorer (Dynamic DB, Configs & Logs)</h3>
               <div className="row" style={{ marginBottom: 10 }}>
                 <span className={`badge ${sandboxStatus.all_tests_passing ? "badge-ok" : "badge-bug"}`}>
                   Sandbox Pytest: {sandboxStatus.all_tests_passing ? "ALL PASSING" : "FAILING (Intentional Baseline Bugs)"}
@@ -1181,22 +1412,51 @@ export default function App() {
                 <span className="muted">{sandboxStatus.pytest_summary}</span>
               </div>
               <div className="grid-2">
-                <div>
-                  <strong>Dashboard Summary (2026-12-12, West)</strong>
-                  <pre className="codebox">{JSON.stringify(sandboxStatus.dashboard_sample_west, null, 2)}</pre>
-                </div>
-                <div>
-                  <strong>Calling Policy (calling_policy.json)</strong>
-                  <pre className="codebox">{JSON.stringify(sandboxStatus.calling_policy, null, 2)}</pre>
-                </div>
+                {Object.entries(sandboxStatus.configs || {}).map(([name, cfg]) => (
+                  <div key={name}>
+                    <strong>Config: {name}</strong>
+                    <pre className="codebox">{JSON.stringify(cfg, null, 2)}</pre>
+                  </div>
+                ))}
               </div>
+              <details style={{ marginTop: 8 }}>
+                <summary className="muted" style={{ cursor: "pointer" }}>
+                  Inspect Live SQLite Tables ({Object.keys(sandboxStatus.tables || {}).join(", ")})
+                </summary>
+                <pre className="codebox">{JSON.stringify(sandboxStatus.tables, null, 2)}</pre>
+              </details>
             </div>
           )}
 
+          {/* Custom Unseen Eval Case Injector */}
+          <div className="card">
+            <h3 style={{ marginTop: 0 }}>Add Unseen Case to AI Evaluation Run (Optional)</h3>
+            <div className="row">
+              <input
+                style={{ flex: 2 }}
+                placeholder="Unseen user problem statement to score dynamically..."
+                value={customEvalPrompt}
+                onChange={(e) => setCustomEvalPrompt(e.target.value)}
+              />
+              <select value={customEvalCls} onChange={(e) => setCustomEvalCls(e.target.value)}>
+                <option value="bug">expected: bug</option>
+                <option value="new_feature">expected: new_feature</option>
+                <option value="enhancement">expected: enhancement</option>
+                <option value="config_or_ops">expected: config_or_ops</option>
+              </select>
+              <select value={customEvalStatus} onChange={(e) => setCustomEvalStatus(e.target.value)}>
+                <option value="awaiting_info">expected: awaiting_info</option>
+                <option value="escalated">expected: escalated</option>
+                <option value="pr_ready">expected: pr_ready</option>
+                <option value="awaiting_approval">expected: awaiting_approval</option>
+              </select>
+              <button className="btn btn-primary" onClick={handleRunEvals} disabled={busy}>
+                <Play size={14} /> Run Eval
+              </button>
+            </div>
+          </div>
+
           <h3>AI Evaluation Runs ({evalRuns.length})</h3>
-          {evalRuns.length === 0 && (
-            <div className="card muted">Click "Run AI Evaluation Suite" above to execute all 8 benchmark checks live.</div>
-          )}
           {evalRuns.map((run) => (
             <div key={run.id} className="card">
               <div className="row" style={{ justifyContent: "space-between", marginBottom: 10 }}>

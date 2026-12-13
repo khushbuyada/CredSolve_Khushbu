@@ -1,10 +1,10 @@
 {
-  "id": "EVALRUN-A3825F",
+  "id": "EVALRUN-D350FF",
   "provider_mode": "simulated_agent",
   "total_cases": 8,
   "passed_cases": 8,
   "avg_score": 1.0,
-  "avg_latency_ms": 481,
+  "avg_latency_ms": 844,
   "total_cost_usd": 0.0,
   "results": [
     {
@@ -12,8 +12,8 @@
       "name": "Scenario 1: Ambiguous Bug -> Shadow Fix & PR",
       "passed": true,
       "score": 1.0,
-      "latency_ms": 1830,
-      "tokens": 1664,
+      "latency_ms": 2239,
+      "tokens": 1895,
       "cost_usd": 0.0,
       "checks": [
         "classification=bug (expected bug): OK",
@@ -26,8 +26,8 @@
       "name": "Scenario 2: Ambiguous Requirement -> Challenging & Structured PRD",
       "passed": true,
       "score": 1.0,
-      "latency_ms": 47,
-      "tokens": 1279,
+      "latency_ms": 108,
+      "tokens": 1525,
       "cost_usd": 0.0,
       "checks": [
         "classification=new_feature (expected new_feature): OK",
@@ -40,8 +40,8 @@
       "name": "Scenario 3: Incorrect Initial Classification -> 7 PM Compliance Reclassification",
       "passed": true,
       "score": 1.0,
-      "latency_ms": 40,
-      "tokens": 485,
+      "latency_ms": 66,
+      "tokens": 670,
       "cost_usd": 0.0,
       "checks": [
         "classification=config_or_ops (expected config_or_ops): OK",
@@ -54,8 +54,8 @@
       "name": "Scenario 4: Stakeholder Conflict -> Blocked Without Overwriting PRD v1",
       "passed": true,
       "score": 1.0,
-      "latency_ms": 70,
-      "tokens": 1368,
+      "latency_ms": 157,
+      "tokens": 1710,
       "cost_usd": 0.0,
       "checks": [
         "classification=enhancement (expected enhancement): OK",
@@ -68,8 +68,8 @@
       "name": "Scenario 5: Failed Autonomous Fix -> Rollback & Escalation",
       "passed": true,
       "score": 1.0,
-      "latency_ms": 1834,
-      "tokens": 1225,
+      "latency_ms": 4117,
+      "tokens": 1410,
       "cost_usd": 0.0,
       "checks": [
         "classification=bug (expected bug): OK",
@@ -82,8 +82,8 @@
       "name": "Duplicate Request Detection",
       "passed": true,
       "score": 1.0,
-      "latency_ms": 28,
-      "tokens": 485,
+      "latency_ms": 64,
+      "tokens": 670,
       "cost_usd": 0.0,
       "checks": [
         "classification=duplicate (expected duplicate): OK",
@@ -116,5 +116,5 @@
       ]
     }
   ],
-  "timestamp": "2026-12-13T04:15:51.365420+00:00"
+  "timestamp": "2026-12-13T04:36:02.871247+00:00"
 }

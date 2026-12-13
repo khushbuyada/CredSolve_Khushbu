@@ -1,14 +1,17 @@
-"""Observability, audit trail, latency/cost telemetry, and FinCollect sandbox inspection routes."""
+"""Observability, dynamic runtime LLM settings, sandbox explorer, and scenario discovery routes."""
 
 from __future__ import annotations
 
+import json
 import shutil
+import sqlite3
 import subprocess
 import sys
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from backend.config import settings
+from backend.config import ROOT_DIR, settings
 from backend.db import get_db
 from backend.llm import get_llm_provider
 from backend.models import AuditLog, Case, PullRequest, Ticket, User
@@ -16,57 +19,83 @@ from backend.rbac import get_current_user, require_permission
 
 router = APIRouter(prefix="/api", tags=["observability"])
 
-BASELINE_DASHBOARD = '''"""FinCollect Collection Dashboard Service.
 
-Provides daily collection totals by IST calendar date and optional region.
-"""
-
-from __future__ import annotations
-
-from datetime import datetime, timedelta, timezone
-from pathlib import Path
-
-from sandbox_app.db import get_connection, init_sandbox_db
-
-IST = timezone(timedelta(hours=5, minutes=30))
+class LLMSettingsUpdate(BaseModel):
+    llm_provider: str | None = None
+    openai_model: str | None = None
+    gemini_model: str | None = None
+    openai_api_key: str | None = None
+    gemini_api_key: str | None = None
+    max_agent_steps: int | None = None
 
 
-def get_collection_summary(
-    date_str: str,
-    region: str | None = None,
-    db_path: Path | None = None,
-) -> dict:
-    """Return collection summary for a given YYYY-MM-DD date.
+class SandboxSimulateRequest(BaseModel):
+    scenario: str
+    params: dict = {}
 
-    BUG (intentional for Scenario 1 investigation):
-    1. Filters by UTC prefix `paid_at_utc LIKE '<date_str>%'` instead of converting
-       the IST calendar day [00:00 IST, 23:59:59 IST] to UTC bounds.
-    2. Includes REVERSED payments in `total_collected` instead of filtering `status = 'SETTLED'`.
-    """
-    init_sandbox_db(db_path)
-    conn = get_connection(db_path)
-    try:
-        query = (
-            "SELECT id, amount, status, region, paid_at_utc "
-            "FROM payments WHERE paid_at_utc LIKE ?"
+
+@router.get("/scenarios")
+def list_dynamic_scenarios(current_user: User = Depends(get_current_user)):
+    """Serve scenario templates dynamically from eval dataset + live sandbox capabilities."""
+    from evals.dataset import EVAL_CASES
+
+    scenarios = []
+    for item in EVAL_CASES[:5]:
+        scenarios.append(
+            {
+                "id": item["id"],
+                "tag": f"{item['expected_classification']} -> {item['expected_status']}",
+                "label": item["name"],
+                "title": item["name"].split(": ", 1)[-1],
+                "description": item["turns"][0]["content"],
+                "suggested_followup": item["turns"][1]["content"] if len(item["turns"]) > 1 else None,
+            }
         )
-        params: list = [f"{date_str}%"]
-        if region:
-            query += " AND region = ?"
-            params.append(region)
+    return scenarios
 
-        rows = conn.execute(query, params).fetchall()
-        total_collected = sum(float(r["amount"]) for r in rows)
-        return {
-            "date": date_str,
-            "region": region or "ALL",
-            "total_collected": total_collected,
-            "payment_count": len(rows),
-            "currency": "INR",
-        }
-    finally:
-        conn.close()
-'''
+
+@router.get("/settings/llm")
+def get_llm_settings(current_user: User = Depends(get_current_user)):
+    provider = get_llm_provider()
+    return {
+        "llm_provider": settings.llm_provider,
+        "active_mode": provider.mode,
+        "active_model": provider.model_name,
+        "openai_model": settings.openai_model,
+        "gemini_model": settings.gemini_model,
+        "max_agent_steps": settings.max_agent_steps,
+        "has_openai_key": bool(settings.openai_api_key),
+        "has_gemini_key": bool(settings.gemini_api_key),
+    }
+
+
+@router.post("/settings/llm")
+def update_llm_settings(
+    payload: LLMSettingsUpdate,
+    current_user: User = Depends(get_current_user),
+):
+    if payload.llm_provider is not None:
+        settings.llm_provider = payload.llm_provider
+    if payload.openai_model is not None:
+        settings.openai_model = payload.openai_model
+    if payload.gemini_model is not None:
+        settings.gemini_model = payload.gemini_model
+    if payload.openai_api_key is not None and payload.openai_api_key.strip():
+        settings.openai_api_key = payload.openai_api_key.strip()
+    if payload.gemini_api_key is not None and payload.gemini_api_key.strip():
+        settings.gemini_api_key = payload.gemini_api_key.strip()
+    if payload.max_agent_steps is not None:
+        settings.max_agent_steps = max(2, min(15, payload.max_agent_steps))
+
+    provider = get_llm_provider()
+    return {
+        "llm_provider": settings.llm_provider,
+        "active_mode": provider.mode,
+        "active_model": provider.model_name,
+        "max_agent_steps": settings.max_agent_steps,
+        "has_openai_key": bool(settings.openai_api_key),
+        "has_gemini_key": bool(settings.gemini_api_key),
+    }
 
 
 @router.get("/observability/summary")
@@ -136,16 +165,33 @@ def list_audit_logs(
 
 @router.get("/sandbox/status")
 def sandbox_status(current_user: User = Depends(get_current_user)):
-    from sandbox_app.dashboard_service import get_collection_summary
-    from sandbox_app.db import get_connection, init_sandbox_db
-    from sandbox_app.dialer_service import load_calling_policy
+    """Dynamically inspect all FinCollect DB tables, configs, logs, and test status."""
+    from sandbox_app.db import init_sandbox_db
 
     db_path = init_sandbox_db()
-    summary = get_collection_summary("2026-12-12", region="West", db_path=db_path)
-    conn = get_connection(db_path)
-    wa_rows = [dict(r) for r in conn.execute("SELECT * FROM whatsapp_queue").fetchall()]
-    agents = [dict(r) for r in conn.execute("SELECT * FROM agents").fetchall()]
-    conn.close()
+    conn = sqlite3.connect(str(db_path))
+    conn.row_factory = sqlite3.Row
+    tables_data: dict[str, list[dict]] = {}
+    try:
+        tbls = [
+            r["name"]
+            for r in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+            ).fetchall()
+        ]
+        for t in tbls:
+            tables_data[t] = [dict(r) for r in conn.execute(f"SELECT * FROM {t} LIMIT 25").fetchall()]
+    finally:
+        conn.close()
+
+    configs: dict[str, dict] = {}
+    cfg_dir = settings.sandbox_dir / "config"
+    if cfg_dir.exists():
+        for p in sorted(cfg_dir.glob("*.json")):
+            configs[p.name] = json.loads(p.read_text(encoding="utf-8"))
+
+    log_path = settings.sandbox_dir / "logs" / "app.log"
+    logs = log_path.read_text(encoding="utf-8").splitlines()[-20:] if log_path.exists() else []
 
     proc = subprocess.run(
         [sys.executable, "-m", "pytest", "sandbox_app/tests", "-q", "--tb=no"],
@@ -154,23 +200,43 @@ def sandbox_status(current_user: User = Depends(get_current_user)):
         timeout=20,
     )
     return {
-        "dashboard_sample_west": summary,
-        "calling_policy": load_calling_policy(),
-        "whatsapp_queue": wa_rows,
-        "agents": agents,
+        "tables": tables_data,
+        "configs": configs,
+        "logs": logs,
         "pytest_summary": (proc.stdout + proc.stderr).strip(),
         "all_tests_passing": proc.returncode == 0,
     }
 
 
+@router.post("/sandbox/simulate")
+def sandbox_simulate(
+    payload: SandboxSimulateRequest,
+    current_user: User = Depends(get_current_user),
+):
+    """Run any FinCollect sandbox endpoint dynamically from the UI."""
+    from backend.tools.sandbox_tools import tool_reproduce_endpoint
+
+    res = tool_reproduce_endpoint(scenario=payload.scenario, params=payload.params)
+    if not res.get("ok"):
+        raise HTTPException(status_code=400, detail=res.get("error", "Simulation failed"))
+    return res
+
+
 @router.post("/sandbox/reset")
 def reset_sandbox(current_user: User = Depends(get_current_user)):
+    """Restore sandbox_app cleanly from git HEAD and re-initialize operational DB."""
     from sandbox_app.db import init_sandbox_db
 
-    (settings.sandbox_dir / "dashboard_service.py").write_text(BASELINE_DASHBOARD, encoding="utf-8")
+    subprocess.run(
+        ["git", "checkout", "HEAD", "--", "sandbox_app/"],
+        cwd=str(ROOT_DIR),
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
     init_sandbox_db(reset=True)
     if settings.shadow_sandboxes_dir.exists():
         for p in settings.shadow_sandboxes_dir.iterdir():
             if p.is_dir():
                 shutil.rmtree(p, ignore_errors=True)
-    return {"reset": True, "message": "FinCollect sandbox restored to baseline state."}
+    return {"reset": True, "message": "FinCollect sandbox restored dynamically from git baseline."}

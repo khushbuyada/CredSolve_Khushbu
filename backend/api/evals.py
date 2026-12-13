@@ -1,9 +1,10 @@
-"""AI Evaluation execution and reporting routes."""
+"""AI Evaluation execution and dynamic custom benchmark routes."""
 
 from __future__ import annotations
 
 import json
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from backend.db import get_db
@@ -11,6 +12,10 @@ from backend.models import EvalRun, User
 from backend.rbac import get_current_user, require_permission
 
 router = APIRouter(prefix="/api/evals", tags=["evals"])
+
+
+class CustomEvalRequest(BaseModel):
+    cases: list[dict] | None = None
 
 
 @router.get("")
@@ -38,10 +43,12 @@ def list_eval_runs(
 
 @router.post("/run")
 def run_eval_suite(
+    payload: CustomEvalRequest | None = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     require_permission(current_user, "observability:read")
     from evals.evaluator import execute_evaluation_suite
 
-    return execute_evaluation_suite(persist_to_db=db)
+    extra = payload.cases if payload and payload.cases else None
+    return execute_evaluation_suite(persist_to_db=db, extra_cases=extra)

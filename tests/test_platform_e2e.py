@@ -219,3 +219,31 @@ def test_scenario5_failed_patch_rollback_and_escalation(client: TestClient):
     assert len(d["pull_requests"]) == 0
     assert any(t["ticket_type"] == "bug_escalation" for t in d["tickets"])
     assert any(l["tool_name"] == "rollback_patch" for l in d["audit_logs"])
+
+
+def test_dynamic_scenarios_settings_and_sandbox_simulator(client: TestClient):
+    r_sc = client.get("/api/scenarios", headers={"X-User-Id": "user-ops-1"})
+    assert r_sc.status_code == 200
+    assert len(r_sc.json()) >= 5
+
+    r_llm = client.post(
+        "/api/settings/llm",
+        headers={"X-User-Id": "user-admin-1"},
+        json={"llm_provider": "simulated", "max_agent_steps": 6},
+    )
+    assert r_llm.status_code == 200
+    assert r_llm.json()["active_mode"] == "simulated_agent"
+    assert r_llm.json()["max_agent_steps"] == 6
+
+    r_sim = client.post(
+        "/api/sandbox/simulate",
+        headers={"X-User-Id": "user-ops-1"},
+        json={"scenario": "dashboard", "params": {"date": "2026-12-12", "region": "West"}},
+    )
+    assert r_sim.status_code == 200
+    assert r_sim.json()["output"]["total_collected"] == 485000.0
+
+    r_sb = client.get("/api/sandbox/status", headers={"X-User-Id": "user-ops-1"})
+    assert r_sb.status_code == 200
+    assert "payments" in r_sb.json()["tables"]
+    assert "calling_policy.json" in r_sb.json()["configs"]
